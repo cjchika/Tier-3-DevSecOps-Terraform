@@ -96,6 +96,28 @@ resource "aws_eks_cluster" "tier3project" {
   }
 }
 
+resource "aws_eks_addon" "pod_identity" {
+  cluster_name = "tier3project-cluster"
+  addon_name   = "eks-pod-identity-agent"
+}
+
+resource "aws_iam_role" "ebs_csi" {
+  name = "tier3-ebs-csi-role"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { Service = "pods.eks.amazonaws.com" }
+      Action    = ["sts:AssumeRole", "sts:TagSession"]
+    }]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "ebs_csi" {
+  role       = aws_iam_role.ebs_csi.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonEBSCSIDriverPolicy"
+}
+
 
 resource "aws_eks_addon" "ebs_csi_driver" {
   cluster_name    = aws_eks_cluster.tier3project.name
@@ -103,6 +125,12 @@ resource "aws_eks_addon" "ebs_csi_driver" {
   
   resolve_conflicts_on_create = "OVERWRITE"
   resolve_conflicts_on_update = "OVERWRITE"
+
+   depends_on = [
+    aws_eks_addon.pod_identity,
+    aws_iam_role_policy_attachment.ebs_csi,
+    aws_eks_node_group.tier3project-node-group
+  ]
 }
 
 
