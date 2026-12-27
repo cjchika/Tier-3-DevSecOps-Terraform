@@ -150,8 +150,8 @@ resource "aws_eks_node_group" "tier3project" {
   subnet_ids      = aws_subnet.tier3project_subnet[*].id
 
   scaling_config {
-    desired_size = 2
-    max_size     = 3
+    desired_size = 1
+    max_size     = 2
     min_size     = 1
   }
 
