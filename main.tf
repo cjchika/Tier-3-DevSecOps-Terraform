@@ -94,11 +94,15 @@ resource "aws_eks_cluster" "tier3project" {
     subnet_ids         = aws_subnet.tier3project_subnet[*].id
     security_group_ids = [aws_security_group.tier3project_cluster_sg.id]
   }
+
+  depends_on = [aws_iam_role_policy_attachment.tier3project_cluster_role_policy]
 }
 
 resource "aws_eks_addon" "pod_identity" {
-  cluster_name = "tier3project-cluster"
+  cluster_name = aws_eks_cluster.tier3project.name
   addon_name   = "eks-pod-identity-agent"
+
+  depends_on = [aws_eks_node_group.tier3project]
 }
 
 resource "aws_iam_role" "ebs_csi" {
@@ -120,16 +124,21 @@ resource "aws_iam_role_policy_attachment" "ebs_csi" {
 
 
 resource "aws_eks_addon" "ebs_csi_driver" {
-  cluster_name    = aws_eks_cluster.tier3project.name
-  addon_name      = "aws-ebs-csi-driver"
-  
+  cluster_name = aws_eks_cluster.tier3project.name
+  addon_name   = "aws-ebs-csi-driver"
+
   resolve_conflicts_on_create = "OVERWRITE"
   resolve_conflicts_on_update = "OVERWRITE"
 
-   depends_on = [
+  pod_identity_association {
+    role_arn        = aws_iam_role.ebs_csi.arn
+    service_account = "ebs-csi-controller-sa"
+  }
+
+  depends_on = [
     aws_eks_addon.pod_identity,
     aws_iam_role_policy_attachment.ebs_csi,
-    aws_eks_node_group.tier3project-node-group
+    aws_eks_node_group.tier3project,
   ]
 }
 
@@ -152,6 +161,12 @@ resource "aws_eks_node_group" "tier3project" {
     ec2_ssh_key = var.ssh_key_name
     source_security_group_ids = [aws_security_group.tier3project_node_sg.id]
   }
+
+  depends_on = [
+  aws_iam_role_policy_attachment.tier3project_node_group_role_policy,
+  aws_iam_role_policy_attachment.tier3project_node_group_cni_policy,
+  aws_iam_role_policy_attachment.tier3project_node_group_registry_policy,
+]
 }
 
 resource "aws_iam_role" "tier3project_cluster_role" {
